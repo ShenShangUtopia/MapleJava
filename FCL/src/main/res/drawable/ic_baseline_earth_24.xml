@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 枫叶 Java 细线图标（docs/gen_line_icons.py 生成，勿手改） -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:tint="@android:color/darker_gray"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path android:fillColor="#00000000" android:strokeColor="@android:color/white" android:strokeWidth="1.6" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M3.00,12.00a9.00,9.00 0 1,0 18.00,0a9.00,9.00 0 1,0 -18.00,0"/>
+    <path android:fillColor="#00000000" android:strokeColor="@android:color/white" android:strokeWidth="1.6" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M3,12H21M12,3a14,14 0 0 1 0,18a14,14 0 0 1 0,-18"/>
+</vector>

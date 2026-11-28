@@ -1,0 +1,17 @@
+{
+  "name": "lan-lab",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "flying-squid": "1.12.0",
+    "minecraft-protocol": "1.68.0"
+  }
+}

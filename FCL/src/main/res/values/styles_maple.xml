@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="MapleDialog" parent="android:style/Theme.Material.Dialog.Alert">
+        <item name="android:colorBackground">#10142C</item>
+        <item name="android:colorAccent">#ADB2FF</item>
+        <item name="android:textColorPrimary">#F3F4F8</item>
+        <item name="android:textColorSecondary">#A4AACB</item>
+    </style>
+    <style name="MapleFullscreen" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowIsFloating">false</item>
+        <item name="android:windowBackground">#070914</item>
+        <item name="android:colorAccent">#7C83F7</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+    <string name="maple_product_name" translatable="false">枫叶 Java</string>
+    <string name="maple_legal_intro">请查看用户协议和隐私政策。同意后即可继续准备游戏。</string>
+</resources>

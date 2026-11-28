@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="control_bedrock_interaction">操作方式</string>
+    <string name="control_bedrock_interaction_crosshair">准星模式（Java 原版）</string>
+    <string name="control_bedrock_interaction_touch">触摸模式（基岩版）</string>
+    <string name="control_bedrock_interaction_touch_tip">触摸模式：轻点放置，按住挖掘，拖动转视角</string>
+    <string name="control_bedrock_interaction_crosshair_tip">准星模式：操作对准屏幕中心</string>
+    <string name="control_bedrock_hold_ms">按住多久开始挖掘</string>
+    <string name="control_bedrock_controls_scale">按键大小</string>
+    <string name="control_bedrock_tc_offer_title">安装基岩版触控？</string>
+    <string name="control_bedrock_tc_offer_msg">这个版本可以装「TouchController」触控模组（约 %1$s MB），装上后操作和手机版基岩版基本一样：点哪打哪、挖掘有进度圈、飞行游泳骑马时按键自动切换。\n\n模组是开源的（LGPL-3.0），只装在这个版本里，随时可以在模组管理中删除。注意：在开了严格反作弊的服务器上「点哪打哪」可能被误判，进这类服务器前建议在游戏菜单里改回准星模式。</string>
+    <string name="control_bedrock_tc_install">安装</string>
+    <string name="control_bedrock_tc_later">这次不用</string>
+    <string name="control_bedrock_tc_never">这个版本不再提示</string>
+    <string name="control_bedrock_tc_installed">已安装基岩版触控模组，进游戏后即可使用</string>
+    <string name="control_bedrock_tc_failed">触控模组下载失败，先用启动器自带的触摸模式，之后可在模组管理里重试</string>
+    <string name="control_bedrock_look_sensitivity">视角灵敏度</string>
+    <string name="control_bedrock_reset_preset">布局改乱了？</string>
+    <string name="control_bedrock_reset_preset_button">恢复默认</string>
+    <string name="control_bedrock_reset_preset_done">已恢复为默认布局</string>
+    <string name="control_bedrock_reset_preset_failed">恢复失败，请重启游戏后再试</string>
+    <string name="control_bedrock_reset_preset_confirm">把这套布局恢复成默认样子？你移动过、改过大小的按键都会还原，无法撤销。</string>
+</resources>

@@ -1,0 +1,44 @@
+# Gradle files
+.gradle/
+.kotlin/
+build/
+maple06/
+
+# Local configuration & secrets
+local.properties
+private/
+*.keystore
+*.jks
+*.p12
+
+# Log/OS Files
+*.log
+
+# Android Studio generated files and folders
+captures/
+.externalNativeBuild/
+.cxx/
+release
+*.apk
+output.json
+android-ndk-r26d/
+
+# IntelliJ
+*.iml
+.idea/
+.trae/
+
+# Google Services (e.g. APIs or Firebase)
+google-services.json
+
+# Android Profiling
+*.hprof
+FCL/src/main/java/com/mio/Main.kt
+.DS_Store
+AGENTS.md
+
+# ZCode 会话文件
+/.zcode/
+.kotlin/
+.zcodeignore
+/.dsh

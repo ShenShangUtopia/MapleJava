@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 枫叶 Java 应用图标前景：白色细线枫叶 + 青色星光（自绘，替换原 FCL 方块图标） -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#00000000" android:strokeColor="#FFF3F4F8" android:strokeWidth="2.6"
+        android:strokeLineJoin="round" android:strokeLineCap="round" android:pathData="M54.00,31.64L57.64,38.92L61.28,36.84L59.72,47.24L65.44,42.56L67.00,45.68L73.76,43.60L71.16,50.88L75.32,52.96L63.88,60.24L65.44,64.40L55.04,62.32L52.96,62.32L42.56,64.40L44.12,60.24L32.68,52.96L36.84,50.88L34.24,43.60L41.00,45.68L42.56,42.56L48.28,47.24L46.72,36.84L50.36,38.92Z"/>
+    <path android:fillColor="#00000000" android:strokeColor="#FFF3F4F8" android:strokeWidth="2.6"
+        android:strokeLineCap="round" android:pathData="M54.00,44.12L54.00,76.88"/>
+    <path android:fillColor="#FF5EEAD4" android:pathData="M72.72,30.56Q73.62,33.86 76.92,34.76Q73.62,35.66 72.72,38.96Q71.82,35.66 68.52,34.76Q71.82,33.86 72.72,30.56Z"/>
+</vector>

@@ -1,0 +1,26 @@
+{
+  "server": "flying-squid",
+  "version": "1.12.2",
+  "bind": "127.0.0.1",
+  "offline": true,
+  "records": [
+    {
+      "name": "MapleLab",
+      "uuid": "42a92374-3433-3eaf-8f7c-b9a30530d9ea",
+      "login": true,
+      "chunkReceived": true
+    },
+    {
+      "name": "MapleLab",
+      "uuid": "42a92374-3433-3eaf-8f7c-b9a30530d9ea",
+      "login": true,
+      "chunkReceived": true
+    },
+    {
+      "name": "MapleLab2",
+      "uuid": "7b2dcda4-317e-3ad6-b517-bd334c7fa0aa",
+      "login": true,
+      "chunkReceived": true
+    }
+  ]
+}

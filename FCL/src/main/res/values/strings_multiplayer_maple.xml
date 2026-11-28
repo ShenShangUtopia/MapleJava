@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="maple_mp_chooser_title">Multiplayer</string>
+    <string name="maple_mp_chooser_terracotta">Cross-network Room (Recommended)</string>
+    <string name="maple_mp_chooser_direct">Direct Room Code (Same Wi-Fi / IPv6)</string>
+    <string name="maple_mp_online_host_title">Online account detected</string>
+    <string name="maple_mp_online_host_msg">You are using an online account (%1$s). When hosting a LAN world with an online account, offline friends cannot join due to session verification.\n\nSwitch to an offline account with the same name so both online and offline friends can join? (Takes effect after restarting into the world.)</string>
+    <string name="maple_mp_switch_offline">Switch to offline (%1$s)</string>
+    <string name="maple_mp_continue_anyway">Host anyway</string>
+    <string name="maple_mp_switched_offline_toast">Switched to offline account %1$s. Re-enter the game to host for offline friends.</string>
+    <string name="maple_mp_paste_code">Paste</string>
+    <string name="maple_mp_clipboard_empty">Clipboard is empty. Copy an invite code from your friend first.</string>
+    <string name="maple_mp_reconnect">Reconnect</string>
+    <string name="maple_mp_reconnect_sub">Retry with the previous room settings</string>
+    <string name="maple_mp_scanning_nudge">Still scanning… Open your singleplayer world, press ESC, choose Open to LAN, and click Start LAN World.</string>
+    <string name="maple_mp_vpn_denied">VPN permission is required for cross-network rooms. Tap Reconnect and allow the system prompt.</string>
+    <string name="maple_mp_guest_ok_guide">Connected! Close this window, open Multiplayer, refresh the list, and double-click the room to join. Backup address:</string>
+    <string name="maple_mp_vpn_connecting">Connecting</string>
+</resources>

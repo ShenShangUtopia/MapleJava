@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="control_bedrock_interaction">Touch style</string>
+    <string name="control_bedrock_interaction_crosshair">Crosshair (Java)</string>
+    <string name="control_bedrock_interaction_touch">Touch (Bedrock)</string>
+    <string name="control_bedrock_interaction_touch_tip">Touch: tap to place, hold to mine, drag to look</string>
+    <string name="control_bedrock_interaction_crosshair_tip">Crosshair mode: actions always target the center of the screen.</string>
+    <string name="control_bedrock_hold_ms">Hold time before mining</string>
+    <string name="control_bedrock_controls_scale">Button size</string>
+    <string name="control_bedrock_tc_offer_title">Install Bedrock-style touch controls?</string>
+    <string name="control_bedrock_tc_offer_msg">This version can use the TouchController mod (about %1$s MB). With it, controls work like Bedrock on phones: tap or hold exactly where you touch, mining shows a progress ring, and buttons switch automatically while flying, swimming or riding.\n\nThe mod is open source (LGPL-3.0), is installed only for this version, and can be removed in mod management. Tap-to-target may be flagged on servers with strict anti-cheat; switch back to crosshair mode in the game menu before joining those.</string>
+    <string name="control_bedrock_tc_install">Install</string>
+    <string name="control_bedrock_tc_later">Not now</string>
+    <string name="control_bedrock_tc_never">Don\'t ask for this version</string>
+    <string name="control_bedrock_tc_installed">Touch controls mod installed. It will be active when the game starts.</string>
+    <string name="control_bedrock_tc_failed">Couldn\'t download the touch controls mod. The launcher\'s own touch mode still works; you can retry from mod management.</string>
+    <string name="control_bedrock_look_sensitivity">Look sensitivity</string>
+    <string name="control_bedrock_reset_preset">Messed up the layout?</string>
+    <string name="control_bedrock_reset_preset_button">Reset</string>
+    <string name="control_bedrock_reset_preset_done">Layout reset to default</string>
+    <string name="control_bedrock_reset_preset_failed">Reset failed. Restart the game and try again.</string>
+    <string name="control_bedrock_reset_preset_confirm">Reset this layout to default? Buttons you moved or resized will be restored. This can\'t be undone.</string>
+</resources>

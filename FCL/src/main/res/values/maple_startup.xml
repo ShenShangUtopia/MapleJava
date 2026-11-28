@@ -1,0 +1,14 @@
+<resources>
+    <string name="maple_start_ready">Ready to open the game library</string>
+    <string name="maple_start_files">Checking game files and runtimes…</string>
+    <string name="maple_start_library">Preparing the game library…</string>
+    <string name="maple_start_opening">Opening the game library…</string>
+    <string name="maple_start_failed">The launcher could not finish preparing</string>
+    <string name="maple_start_files_error">Check available storage and game folder access, then try again.</string>
+    <string name="maple_start_retry">Try again</string>
+    <string name="maple_start_return">Go back</string>
+    <string name="maple_runtime_progress">%1$d of %2$d runtime components ready</string>
+    <string name="maple_runtime_failed">Some components could not be prepared. Install again to retry the unfinished components.</string>
+    <string name="maple_launch_progress">%1$d of %2$d launch steps complete</string>
+    <string name="maple_instance_backups">Update backups</string>
+</resources>

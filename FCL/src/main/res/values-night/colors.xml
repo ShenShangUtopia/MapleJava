@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="primary_text">#F3F4F8</color>
+    <!-- 原 FCLLibrary 模块颜色（模块已并入 FCL） -->
+    <color name="dialog_background">#10142C</color>
+    <!-- 枫叶 Java 深色：页面蒙层与游戏内右侧菜单底 -->
+    <color name="ui_bg_color">#66070914</color>
+    <color name="right_menu_color">#E60B0F24</color>
+</resources>

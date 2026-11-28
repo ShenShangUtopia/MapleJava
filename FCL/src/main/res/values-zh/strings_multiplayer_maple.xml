@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="maple_mp_chooser_title">选择联机方式</string>
+    <string name="maple_mp_chooser_terracotta">跨网联机（陶瓦 · 推荐，发邀请码就能连）</string>
+    <string name="maple_mp_chooser_direct">房间码直连（同 Wi-Fi / 公网 IPv6）</string>
+    <string name="maple_mp_online_host_title">当前是正版账号，离线朋友会进不来</string>
+    <string name="maple_mp_online_host_msg">你当前用的是正版/外置账号「%1$s」。用它开局域网房间时，游戏会校验正版会话，离线账号的朋友会被拦截。\n\n是否一键切换为同名离线身份？切换后正版和离线朋友都能一起玩（当前已打开的游戏需退出重进生效）。</string>
+    <string name="maple_mp_switch_offline">一键切为离线「%1$s」</string>
+    <string name="maple_mp_continue_anyway">仅正版朋友玩，继续开房</string>
+    <string name="maple_mp_switched_offline_toast">已切为离线账号「%1$s」，重新启动进入世界后所有朋友都能加入</string>
+    <string name="maple_mp_paste_code">粘贴</string>
+    <string name="maple_mp_clipboard_empty">剪贴板里还没有邀请码，请先复制好友发来的邀请码</string>
+    <string name="maple_mp_reconnect">重新连接</string>
+    <string name="maple_mp_reconnect_sub">按刚才的设置重试，无需重新输入</string>
+    <string name="maple_mp_scanning_nudge">还没扫到局域网世界：请先进入单人存档 → 点暂停（ESC）→「对局域网开放」→「创建局域网世界」</string>
+    <string name="maple_mp_vpn_denied">未授予 VPN 权限：跨网联机需要本机虚拟通道转发，请重试并在系统弹窗里点「允许」</string>
+    <string name="maple_mp_guest_ok_guide">已连上房主！关闭本窗 → 进入「多人游戏」→ 刷新列表，双击联机大厅即可进入。备用地址：</string>
+    <string name="maple_mp_vpn_connecting">连接中</string>
+</resources>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="maple_about_gpl">开源许可 · GNU GPL-3.0</string>
+    <string name="maple_about_pojav">上游致谢 · PojavLauncher</string>
+    <string name="maple_about_mobileglues">上游致谢 · MobileGlues</string>
+    <string name="maple_about_mesa">上游致谢 · Mesa / Turnip</string>
+    <string name="maple_about_lwjgl">上游致谢 · LWJGL</string>
+</resources>
