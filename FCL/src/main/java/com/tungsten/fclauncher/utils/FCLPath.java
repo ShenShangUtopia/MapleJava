@@ -11,6 +11,16 @@ import java.io.File;
 public class FCLPath {
 
     public static final String PRIVATE_STORAGE = "maple_private_storage";
+    public static final String PENDING_LIBRARY_SWITCH = "maple_pending_library_switch";
+
+    public static File privateLibrary(Context context) {
+        return new File(appGameFiles(context), ".minecraft");
+    }
+
+    private static File appGameFiles(Context context) {
+        File directory = context.getExternalFilesDir(null);
+        return directory != null ? directory : new File(context.getFilesDir(), "game");
+    }
 
     public static boolean usesPrivateStorage(Context context) {
         return context.getSharedPreferences("launcher", Context.MODE_PRIVATE)
@@ -63,8 +73,7 @@ public class FCLPath {
         NATIVE_LIB_DIR = context.getApplicationInfo().nativeLibraryDir;
 
         boolean privateMode = usesPrivateStorage(context);
-        File externalFilesDir = context.getExternalFilesDir(null);
-        if (externalFilesDir == null) externalFilesDir = new File(context.getFilesDir(), "game");
+        File externalFilesDir = appGameFiles(context);
         File supportDir = privateMode ? externalFilesDir
                 : new File(Environment.getExternalStorageDirectory(), "MapleJava");
         LOG_DIR = new File(supportDir, "log").getAbsolutePath();

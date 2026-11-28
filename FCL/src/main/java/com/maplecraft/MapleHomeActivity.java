@@ -1,17 +1,24 @@
 package com.maplecraft;
 
+import android.Manifest;
 import android.app.*;
 import android.content.*;
 import android.content.res.ColorStateList;
 import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.*;
+import android.provider.Settings;
 import android.view.*;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.*;
 import com.tungsten.fcl.activity.SplashActivity;
 import com.tungsten.fcl.activity.JVMActivity;
+import com.tungsten.fcl.setting.ConfigHolder;
+import com.tungsten.fcl.util.LegalAgreement;
+import com.tungsten.fclauncher.utils.FCLPath;
 import org.json.*;
+import java.io.File;
+import java.io.IOException;
 import java.util.*;
 import java.util.function.Consumer;
 
@@ -19,6 +26,8 @@ import java.util.function.Consumer;
 public class MapleHomeActivity extends FoldAwareActivity {
     public static final String EXTRA_PLAY = "maple_play";
     private static final int PICK_PACK = 51;
+    private static final int STORAGE_SETTINGS = 52;
+    private static final int STORAGE_PERMISSION = 53;
     private final PageTasks jobs = new PageTasks(command -> runOnUiThread(command));
     private final Map<String, EditText> fields = new LinkedHashMap<>();
     private final Bundle drafts = new Bundle();
@@ -47,6 +56,10 @@ public class MapleHomeActivity extends FoldAwareActivity {
     private String friendQuery = "";
     private String homeSummaryVersion;
     private String homeSummaryPlayer;
+    private Button storageChangeButton;
+    private boolean storageSwitchInProgress;
+    private boolean storageRestartRequested;
+    private boolean storageRestartUnconfirmed;
     private String screen = "home"; private long lastLaunch; private boolean choosingFile;
     private static final int BG = MapleVisuals.BACKGROUND;
     private static final int INK = MapleVisuals.TEXT;
@@ -58,6 +71,8 @@ public class MapleHomeActivity extends FoldAwareActivity {
         if (saved != null && saved.getBundle("drafts") != null) drafts.putAll(saved.getBundle("drafts"));
         else for (String key : new String[]{"server_name_draft","server_draft","offline_name_draft","offline_server_draft"}) if (prefs.contains(key)) drafts.putString(key,prefs.getString(key,""));
         if (saved != null) friendQuery = saved.getString("friendQuery", "");
+        storageRestartUnconfirmed = (saved != null && saved.getBoolean("storageRestartUnconfirmed"))
+                || getIntent().getBooleanExtra(StorageRestartActivity.EXTRA_RESTART_UNCONFIRMED, false);
         String requestedPage = pageFromIntent(getIntent());
         show(saved == null ? requestedPage : saved.getString("screen", "home"));
         if (saved != null && saved.containsKey("friendEditor")) {
@@ -75,6 +90,7 @@ public class MapleHomeActivity extends FoldAwareActivity {
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
+        storageRestartUnconfirmed |= intent.getBooleanExtra(StorageRestartActivity.EXTRA_RESTART_UNCONFIRMED, false);
         String requestedPage = pageFromIntent(intent);
         if (!requestedPage.equals("home")) show(requestedPage);
         openFriendShortcut(intent);
@@ -174,12 +190,19 @@ public class MapleHomeActivity extends FoldAwareActivity {
         content.addView(progress,new LinearLayout.LayoutParams(-1,dp(12)));
         cancel=button("取消当前操作",()->stopWork("已取消，可重新尝试"),false); cancel.setVisibility(View.GONE); return status;
     }
-    private void stopWork(String message) { jobs.cancel(); if(progress!=null)progress.setVisibility(View.GONE); if(cancel!=null)cancel.setVisibility(View.GONE); if(message!=null && taskStatus!=null)taskStatus.setText(message); }
+    private void stopWork(String message) { jobs.cancel(); if(progress!=null)progress.setVisibility(View.GONE); if(cancel!=null)cancel.setVisibility(View.GONE); if(message!=null && taskStatus!=null)taskStatus.setText(message); if (storageSwitchInProgress && !storageRestartRequested) setStorageSwitchInProgress(false); }
     private <T> void work(TextView status,long timeout,PageTasks.Work<T> task,Consumer<T> done) {
+        work(status, timeout, task, done, null);
+    }
+
+    private <T> void work(TextView status,long timeout,PageTasks.Work<T> task,Consumer<T> done,Runnable onError) {
         if(jobs.isBusy()) { status.setText("操作正在进行，可先取消再重试"); return; }
         if(progress!=null)progress.setVisibility(View.VISIBLE); if(cancel!=null)cancel.setVisibility(View.VISIBLE);
         jobs.start(task,timeout,(value,error)->{ if(isDestroyed()||isFinishing())return; if(progress!=null)progress.setVisibility(View.GONE); if(cancel!=null)cancel.setVisibility(View.GONE);
-            if(error!=null)status.setText("未完成："+UiErrors.message(error)); else done.accept(value);
+            if (error != null) {
+                status.setText("未完成：" + UiErrors.message(error));
+                if (onError != null) onError.run();
+            } else done.accept(value);
         });
     }
     private static String shortLabel(String value) { return value.length()>120?value.substring(0,120)+"…":value; }
@@ -648,13 +671,8 @@ public class MapleHomeActivity extends FoldAwareActivity {
     }
     private void website(String url){try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}catch(ActivityNotFoundException e){Toast.makeText(this,"未找到浏览器，请先安装或启用浏览器",Toast.LENGTH_LONG).show();}}
     private void curse(int page) {
-        String key=getString(com.tungsten.fcl.R.string.curse_api_key);
-        if(key.isEmpty()||key.equals("null")){
-            MapleVisuals.dialog(this).setTitle("CurseForge 下载渠道")
-                .setMessage("此安装包未配置 CurseForge 开发者 API 凭据，内置搜索可能不可用。可以在官网按作者许可下载整合包，再回到应用从文件导入。Modrinth 搜索可直接使用。")
-                .setPositiveButton("打开官网",(d,w)->website("https://www.curseforge.com/minecraft/modpacks"))
-                .setNeutralButton("查看内置搜索",(d,w)->download(page,"curseforge")).setNegativeButton("取消",null).show();
-        }else download(page,"curseforge");
+        // 没有官方 Key 时 CurseForgeRemoteModRepository 自动走 MCIM 镜像，内置搜索可直接用
+        download(page,"curseforge");
     }
     private void downloads(){
         page("downloads","下载中心","按任务选择：安装游戏、搜索资源、导入整合包。已安装版本在游戏库管理。");
@@ -675,7 +693,8 @@ public class MapleHomeActivity extends FoldAwareActivity {
     private void sourceChoice(String title,String key){
         String[] names={"自动选择","优先官方源","优先 BMCLAPI 镜像"},values={"DEFAULT","OFFICIAL","MIRROR"};
         String current=prefs.getString(key,"DEFAULT");int selected=0;for(int i=0;i<values.length;i++)if(values[i].equals(current))selected=i;
-        if(!prefs.getBoolean("pending_"+key,false)&&com.tungsten.fcl.setting.ConfigHolder.isInit()) {
+        // 先判 FILES_DIR：路径未加载时触碰 ConfigHolder 会让配置路径固化成 /null
+        if(!prefs.getBoolean("pending_"+key,false)&&com.tungsten.fclauncher.utils.FCLPath.FILES_DIR!=null&&com.tungsten.fcl.setting.ConfigHolder.isInit()) {
             current="version_source".equals(key)?com.tungsten.fcl.setting.ConfigHolder.config().getVersionListSource():com.tungsten.fcl.setting.ConfigHolder.config().getFileDownloadSource();
             for(int i=0;i<values.length;i++)if(values[i].equals(current))selected=i;
         }
@@ -978,6 +997,10 @@ public class MapleHomeActivity extends FoldAwareActivity {
     }
     @Override protected void onActivityResult(int request,int result,Intent data) {
         super.onActivityResult(request,result,data);
+        if (request == STORAGE_SETTINGS) {
+            finishSharedStoragePermission();
+            return;
+        }
         if(request==PICK_PACK)choosingFile=false;
         if(request!=PICK_PACK||result!=RESULT_OK||data==null||data.getData()==null)return;
         Uri uri=data.getData();try{getContentResolver().takePersistableUriPermission(uri,data.getFlags()&Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(SecurityException ignored){}
@@ -1103,7 +1126,193 @@ public class MapleHomeActivity extends FoldAwareActivity {
             return RenderScale.current(getFilesDir());
         }, render);
     }
-    private void device(){page("device","设备与首次使用","先确认原版能进入世界，再逐步添加模组。");TextView status=workArea("正在读取设备状态…");work(status,8000,t->{ActivityManager.MemoryInfo m=new ActivityManager.MemoryInfo();((ActivityManager)getSystemService(ACTIVITY_SERVICE)).getMemoryInfo(m);return "Android "+Build.VERSION.RELEASE+" / API "+Build.VERSION.SDK_INT+"\n架构："+Arrays.toString(Build.SUPPORTED_ABIS)+"\n总内存："+m.totalMem/1048576+" MB；可用："+m.availMem/1048576+" MB\n应用存储可用："+new StatFs(getFilesDir().getPath()).getAvailableBytes()/1048576+" MB";},status::setText);note("① 安装游戏版本和对应Java运行库。② 选择账号与操控。③ 先单人启动，再联机。\n\nJava 版本以游戏清单和模组加载器的要求为准。可在「启动状态与诊断」查看内置运行库是否需要补全。首次准备资源仍需网络。");button("打开游戏库",()->launcher(7),true);}
+    private record DeviceInfo(String summary, GameStorageLocation storage) {}
+
+    private void device() {
+        page("device", "设备与首次使用", "先确认原版能进入世界，再逐步添加模组。");
+        TextView status = workArea("正在读取设备状态…");
+        section("游戏文件位置");
+        if (storageRestartUnconfirmed) {
+            note("切换可能未完成。请重新打开枫叶 Java，再到游戏库确认游戏和存档的位置。");
+        }
+        String storageProblem = prefs.getString("last_storage_problem", "");
+        if (!storageProblem.isEmpty()) {
+            TextView problem = text(storageProblem, 14, MapleVisuals.MUTED);
+            content.addView(problem);
+            Button acknowledge = button("知道了", null, false);
+            acknowledge.setOnClickListener(view -> {
+                if (storageProblem.equals(prefs.getString("last_storage_problem", ""))) {
+                    prefs.edit().remove("last_storage_problem").commit();
+                }
+                problem.setVisibility(View.GONE);
+                view.setVisibility(View.GONE);
+            });
+        }
+        TextView location = text("正在读取游戏文件位置…", 14, MapleVisuals.MUTED);
+        content.addView(location);
+        Button changeStorage = button("更改游戏文件位置", null, false);
+        storageChangeButton = changeStorage;
+        changeStorage.setEnabled(false);
+        note("① 安装游戏版本和对应 Java 运行库。② 选择账号与操控。③ 先单人启动，再联机。\n\n"
+                + "Java 版本以游戏清单和模组加载器的要求为准。首次准备资源仍需网络。");
+        button("打开游戏库", () -> launcher(7), true);
+        work(status, 8000, ticket -> {
+            ActivityManager.MemoryInfo memory = new ActivityManager.MemoryInfo();
+            getSystemService(ActivityManager.class).getMemoryInfo(memory);
+            String summary = "Android " + Build.VERSION.RELEASE + " / API " + Build.VERSION.SDK_INT
+                    + "\n架构：" + Arrays.toString(Build.SUPPORTED_ABIS)
+                    + "\n总内存：" + memory.totalMem / 1048576 + " MB；可用：" + memory.availMem / 1048576 + " MB"
+                    + "\n应用存储可用：" + new StatFs(getFilesDir().getPath()).getAvailableBytes() / 1048576 + " MB";
+            return new DeviceInfo(summary, GameStorageLocation.current(this));
+        }, info -> {
+            status.setText(info.summary());
+            GameStorageLocation storage = info.storage();
+            location.setText(storage.label() + "\n" + storage.directory().getAbsolutePath());
+            changeStorage.setText("切换到" + GameStorageLocation.label(storage.switchToPrivate()));
+            changeStorage.setOnClickListener(view -> confirmStorageSwitch(storage.switchToPrivate()));
+            changeStorage.setEnabled(!storageSwitchInProgress);
+        });
+    }
+
+    private void confirmStorageSwitch(boolean privateMode) {
+        if (storageSwitchInProgress) return;
+        if (!LegalAgreement.isAccepted(this)) {
+            MapleVisuals.dialog(this).setTitle("先完成首次准备")
+                    .setMessage("请先打开游戏库，确认用户协议和隐私政策。回到这里后就可以切换文件位置。")
+                    .setPositiveButton("打开游戏库", (dialog, which) -> launcher(7))
+                    .setNegativeButton("取消", null).show();
+            return;
+        }
+        if (storageSwitchBlocked()) return;
+        boolean needsPermission = !privateMode && !FCLPath.hasSharedStoragePermission(this);
+        String permission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ? "允许访问所有文件" : "存储";
+        MapleVisuals.dialog(this).setTitle("切换到" + GameStorageLocation.label(privateMode))
+                .setMessage(GameStorageLocation.directory(this, privateMode).getAbsolutePath()
+                        + "\n\n游戏和存档会留在原来的位置，不会自动搬过去。切换后启动器将重新打开。"
+                        + (needsPermission ? "\n\n请先在系统中开启「" + permission + "」权限。" : ""))
+                .setPositiveButton(needsPermission ? "去授权" : "切换并重启", (dialog, which) -> {
+                    if (needsPermission) requestSharedStorage();
+                    else switchStorage(privateMode);
+                }).setNegativeButton("取消", null).show();
+    }
+
+    private boolean storageSwitchBlocked() {
+        if (!JVMActivity.hasLaunchInProgress()) return false;
+        Toast.makeText(this, "请先退出游戏，再切换文件位置。", Toast.LENGTH_LONG).show();
+        return true;
+    }
+
+    private void requestSharedStorage() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            requestPermissions(new String[]{Manifest.permission.READ_EXTERNAL_STORAGE,
+                    Manifest.permission.WRITE_EXTERNAL_STORAGE}, STORAGE_PERMISSION);
+            return;
+        }
+        try {
+            startActivityForResult(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                    Uri.parse("package:" + getPackageName())), STORAGE_SETTINGS);
+        } catch (ActivityNotFoundException | SecurityException unavailable) {
+            openStorageSettings(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
+        }
+    }
+
+    private void openStorageSettings(Intent intent) {
+        try {
+            startActivityForResult(intent, STORAGE_SETTINGS);
+        } catch (ActivityNotFoundException | SecurityException unavailable) {
+            Toast.makeText(this, "无法打开系统权限设置。", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int request, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(request, permissions, grantResults);
+        if (request != STORAGE_PERMISSION) return;
+        if (!FCLPath.hasSharedStoragePermission(this) && grantResults.length > 0
+                && !shouldShowRequestPermissionRationale(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                && !shouldShowRequestPermissionRationale(Manifest.permission.READ_EXTERNAL_STORAGE)) {
+            MapleVisuals.dialog(this).setTitle("需要存储权限")
+                    .setMessage("请在应用权限设置中开启「存储」，然后返回。")
+                    .setPositiveButton("打开系统设置", (dialog, which) -> openStorageSettings(
+                            new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))))
+                    .setNegativeButton("取消", null).show();
+            return;
+        }
+        finishSharedStoragePermission();
+    }
+
+    private void finishSharedStoragePermission() {
+        if (FCLPath.hasSharedStoragePermission(this)) {
+            if (screen.equals("device")) switchStorage(false);
+        } else {
+            sharedStoragePermissionDenied();
+        }
+    }
+
+    private void sharedStoragePermissionDenied() {
+        Toast.makeText(this, "未获得存储权限，游戏文件位置未切换。", Toast.LENGTH_LONG).show();
+    }
+
+    private void setStorageSwitchInProgress(boolean switching) {
+        storageSwitchInProgress = switching;
+        if (storageChangeButton != null) storageChangeButton.setEnabled(!switching);
+    }
+
+    private void switchStorage(boolean privateMode) {
+        if (storageSwitchInProgress || storageSwitchBlocked()) return;
+        if (!privateMode && !FCLPath.hasSharedStoragePermission(this)) {
+            sharedStoragePermissionDenied();
+            return;
+        }
+        if (jobs.isBusy()) stopWork(null);
+        setStorageSwitchInProgress(true);
+        TextView status = taskStatus;
+        status.setText("正在检查游戏目录…");
+        work(status, 8000, ticket -> {
+            File directory = GameStorageLocation.directory(this, privateMode);
+            if ((!directory.isDirectory() && !directory.mkdirs() && !directory.isDirectory()) || !directory.canWrite()) {
+                throw new IOException("无法写入目标目录，请检查存储空间和权限。");
+            }
+            if (ConfigHolder.isInit()) ConfigHolder.flushNow();
+            return null;
+        }, ignored -> {
+            if (storageSwitchBlocked()) {
+                setStorageSwitchInProgress(false);
+                return;
+            }
+            if (!privateMode && !FCLPath.hasSharedStoragePermission(this)) {
+                setStorageSwitchInProgress(false);
+                sharedStoragePermissionDenied();
+                return;
+            }
+
+            SharedPreferences storage = GameStorageLocation.preferences(this);
+            boolean hadMode = storage.contains(FCLPath.PRIVATE_STORAGE);
+            boolean previousMode = FCLPath.usesPrivateStorage(this);
+            boolean pending = storage.getBoolean(FCLPath.PENDING_LIBRARY_SWITCH, false);
+            if (!storage.edit().putBoolean(FCLPath.PRIVATE_STORAGE, privateMode)
+                    .putBoolean(FCLPath.PENDING_LIBRARY_SWITCH, true).commit()) {
+                SharedPreferences.Editor restore = storage.edit();
+                if (hadMode) restore.putBoolean(FCLPath.PRIVATE_STORAGE, previousMode);
+                else restore.remove(FCLPath.PRIVATE_STORAGE);
+                if (pending) restore.putBoolean(FCLPath.PENDING_LIBRARY_SWITCH, true);
+                else restore.remove(FCLPath.PENDING_LIBRARY_SWITCH);
+                restore.apply();
+                status.setText("无法保存游戏文件位置，请重试。");
+                setStorageSwitchInProgress(false);
+                return;
+            }
+            prefs.edit().remove("home_current_version").commit();
+            storageRestartRequested = true;
+            try {
+                StorageRestartActivity.restart(this);
+            } catch (ActivityNotFoundException | SecurityException unavailable) {
+                Toast.makeText(this, "文件位置已保存，请重新打开枫叶 Java。", Toast.LENGTH_LONG).show();
+                finishAffinity();
+                android.os.Process.killProcess(android.os.Process.myPid());
+            }
+        }, () -> setStorageSwitchInProgress(false));
+    }
     private void diagnostics(){
         page("diagnostics","启动状态与诊断","查看设置是否待应用，以及运行库文件是否准备。摘要不包含账号凭据。");
         TextView status=workArea("正在读取诊断状态…");
@@ -1126,7 +1335,7 @@ public class MapleHomeActivity extends FoldAwareActivity {
     private void guide(){page("guide","联机与兼容性","枫叶 Java · "+getString(com.tungsten.fcl.R.string.app_version));note("需要认证的服务器仍需有效微软账号及游戏授权。本包未配置第三方OAuth凭据；微软登录需要构建者有权使用且已获Minecraft授权的公共客户端ID。\n\n安卓Java客户端不能直接加入普通基岩版或网易手机版服务器；桥接需要服务器单独配置。联机状态检测不证明完整登录成功。\n\n首次游玩前需要下载游戏资源。");button("配置微软登录客户端 ID",this::oauth,false);}
     private void oauth(){EditText value=new EditText(this);MapleVisuals.styleInput(value);value.setSingleLine();value.setHint("Microsoft公共客户端ID");value.setText(prefs.getString("oauth_client_id",""));MapleVisuals.dialog(this).setTitle("开发者登录配置").setMessage("仅填写有权使用、获Minecraft授权的公共客户端ID。").setView(value).setPositiveButton("保存",(d,w)->{String id=value.getText().toString().trim();if(!id.isEmpty()&&!id.matches("[A-Za-z0-9-]{8,80}")){Toast.makeText(this,"客户端ID格式不正确",Toast.LENGTH_LONG).show();return;}prefs.edit().putString("oauth_client_id",id).apply();}).setNegativeButton("取消",null).show();}
     @Override public void onBackPressed(){if(!screen.equals("home"))home();else super.onBackPressed();}
-    @Override protected void onSaveInstanceState(Bundle state){capture();state.putBundle("drafts",drafts);state.putString("screen",screen);state.putInt("scroll",scroll.getScrollY());state.putString("friendQuery",friendQuery);if(saveFriendEditor!=null)saveFriendEditor.accept(state);super.onSaveInstanceState(state);}
+    @Override protected void onSaveInstanceState(Bundle state){capture();state.putBundle("drafts",drafts);state.putString("screen",screen);state.putBoolean("storageRestartUnconfirmed",storageRestartUnconfirmed);state.putInt("scroll",scroll.getScrollY());state.putString("friendQuery",friendQuery);if(saveFriendEditor!=null)saveFriendEditor.accept(state);super.onSaveInstanceState(state);}
     @Override protected void onStop(){capture();SharedPreferences.Editor e=prefs.edit();for(String key:drafts.keySet())e.putString(key,drafts.getString(key));e.apply();stopWork("操作已暂停，可重新尝试");super.onStop();}
     @Override protected void onResume(){
         super.onResume();

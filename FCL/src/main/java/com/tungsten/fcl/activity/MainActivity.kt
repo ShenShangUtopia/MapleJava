@@ -231,19 +231,14 @@ class MainActivity : FCLActivity(), OnSelectListener, View.OnClickListener {
         )
 
         if (!ConfigHolder.isInit()) {
-            try {
-                ConfigHolder.init()
-                //当强制关闭进程时，不会经过SplashActivity，此时需要重新初始化
-                RendererManager.init(this@MainActivity)
-                Controllers.init()
-            } catch (e: IOException) {
-                LOG.log(Level.WARNING, e.message)
-                val retry = Intent(this, SplashActivity::class.java).putExtras(intent)
-                restoredImportPath?.let { retry.putExtra("modpack_cache_path", it) }
-                startActivity(retry)
-                finish()
-                return
-            }
+            // 进程被回收后从最近任务/下载通知直接恢复到这里，没经过 SplashActivity。
+            // 以前在这里主线程跑一套缩水初始化（不应用待应用设置、不补预设、不落盘日志），
+            // 现在统一交给 Splash：后台跑 LauncherBoot 完整初始化，带进度界面，再按原 extras 回来。
+            val retry = Intent(this, SplashActivity::class.java).putExtras(intent)
+            restoredImportPath?.let { retry.putExtra("modpack_cache_path", it) }
+            startActivity(retry)
+            finish()
+            return
         }
 
         // The ordinary play and library paths only need the launch services and Maple views.

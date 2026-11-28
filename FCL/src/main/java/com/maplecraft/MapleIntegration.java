@@ -76,7 +76,8 @@ public final class MapleIntegration {
         }
         if ((!FCLPath.hasSharedStoragePermission(context) && !FCLPath.usesPrivateStorage(context))
                 || !com.tungsten.fcl.util.LegalAgreement.isAccepted(context)) return false;
-        if (FCLPath.CONTROLLER_DIR == null) FCLPath.loadPaths(context);
+        // FCLApp 已预加载路径，但存储模式/权限可能在那之后改变，这里按当前状态重载
+        FCLPath.loadPaths(context);
         installMissingPreset(context, controller);
         Controllers.init();
         ConfigHolder.init();

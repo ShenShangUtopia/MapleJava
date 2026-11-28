@@ -17,6 +17,7 @@ import com.tungsten.fcl.ui.TaskDialog;
 import com.tungsten.fcl.ui.UIManager;
 import com.tungsten.fcl.ui.download.version.VersionInstallInfoPage;
 import com.tungsten.fcl.util.TaskCancellationAction;
+import com.tungsten.fclcore.fakefx.beans.value.ChangeListener;
 import com.tungsten.fclcore.mod.MismatchedModpackTypeException;
 import com.tungsten.fclcore.mod.Modpack;
 import com.tungsten.fclcore.mod.ModpackCompletionException;
@@ -32,13 +33,15 @@ import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.nio.charset.Charset;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BooleanSupplier;
 
 public class ModpackInstaller {
-    private static final long STALL_TIMEOUT_MS = 10 * 60 * 1000L;
+    private static final long STALL_TIMEOUT_MS = 30 * 60 * 1000L;
 
     public static void installModpack(Context context, Task<?> task, boolean update, String versionId) {
         installModpack(context, task, update, versionId, () -> { }, null, 0);
@@ -59,7 +62,27 @@ public class ModpackInstaller {
             AtomicBoolean stopped = new AtomicBoolean();
             AtomicBoolean watchStarted = new AtomicBoolean();
             final Runnable[] watchdog = new Runnable[1];
+            // Task progress and message properties are updated on the main thread.
+            Set<Task<?>> watchedTasks = new HashSet<>();
+            ChangeListener<Object> onTaskActivity = (observable, previous, current) ->
+                    lastProgress.set(SystemClock.elapsedRealtime());
+            Runnable detachWatchers = () -> handler.post(() -> {
+                for (Task<?> watched : watchedTasks) {
+                    watched.progressProperty().removeListener(onTaskActivity);
+                    watched.messageProperty().removeListener(onTaskActivity);
+                }
+                watchedTasks.clear();
+            });
             TaskExecutor executor = task.executor(new TaskListener() {
+                @Override
+                public void onReady(Task<?> task) {
+                    lastProgress.set(SystemClock.elapsedRealtime());
+                    handler.post(() -> {
+                        if (stopped.get() || !watchedTasks.add(task)) return;
+                        task.progressProperty().addListener(onTaskActivity);
+                        task.messageProperty().addListener(onTaskActivity);
+                    });
+                }
                 @Override
                 public void onRunning(Task<?> task) {
                     lastProgress.set(SystemClock.elapsedRealtime());
@@ -68,6 +91,11 @@ public class ModpackInstaller {
                 @Override
                 public void onFinished(Task<?> task) {
                     lastProgress.set(SystemClock.elapsedRealtime());
+                    handler.post(() -> {
+                        if (!watchedTasks.remove(task)) return;
+                        task.progressProperty().removeListener(onTaskActivity);
+                        task.messageProperty().removeListener(onTaskActivity);
+                    });
                 }
 
                 @Override
@@ -79,6 +107,7 @@ public class ModpackInstaller {
                 public void onStop(boolean success, TaskExecutor executor) {
                     stopped.set(true);
                     if (watchStarted.get()) handler.removeCallbacks(watchdog[0]);
+                    detachWatchers.run();
                     finished.run();
                     Schedulers.androidUIThread().execute(() -> {
                         if (context instanceof MainActivity activity
@@ -140,7 +169,7 @@ public class ModpackInstaller {
                 }
             });
             try {
-                pane.setExecutor(executor);
+                pane.setModpackExecutor(executor);
                 pane.show();
                 watchdog[0] = new Runnable() {
                     @Override
@@ -160,6 +189,8 @@ public class ModpackInstaller {
                 watchStarted.set(true);
                 if (!stopped.get()) handler.postDelayed(watchdog[0], STALL_TIMEOUT_MS);
             } catch (RuntimeException failure) {
+                stopped.set(true);
+                detachWatchers.run();
                 finished.run();
                 pane.dismiss();
                 com.tungsten.fclcore.util.Logging.LOG.log(java.util.logging.Level.WARNING,

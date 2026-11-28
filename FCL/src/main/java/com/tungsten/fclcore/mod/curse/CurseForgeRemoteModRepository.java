@@ -61,19 +61,30 @@ import java.util.zip.Checksum;
 public final class CurseForgeRemoteModRepository implements RemoteModRepository {
 
     private static final String PREFIX = "https://api.curseforge.com";
+    /** MCIM 公益镜像（https://github.com/mcmod-info-mirror），无需开发者 Key，接口与官方 v1 一致。 */
+    private static final String MIRROR = "https://mod.mcimirror.top/curseforge";
     private static final String apiKey = FCLApp.getAppContext().getString(R.string.curse_api_key);
+    /** 构建时未注入 Key 时 resValue 为字符串 "null"。 */
+    private static final boolean HAS_KEY = !apiKey.isEmpty() && !"null".equals(apiKey);
+    /** 有 Key 走官方接口；没有 Key 时官方一律 403，改走镜像。 */
+    private static final String API = HAS_KEY ? PREFIX : MIRROR;
 
     private static final int WORD_PERFECT_MATCH_WEIGHT = 5;
 
     private static <R extends HttpRequest> R withApiKey(R request) {
-        if (request.getUrl().startsWith(PREFIX) && !apiKey.isEmpty()) {
+        if (HAS_KEY && request.getUrl().startsWith(PREFIX)) {
             request.header("X-API-KEY", apiKey);
         }
         return request;
     }
 
+    /** 搜索、补全、指纹反查是否可用：有 Key 或可走镜像时都可用。 */
     public static boolean isAvailable() {
-        return !apiKey.equals("null");
+        return true;
+    }
+
+    public static boolean hasOfficialKey() {
+        return HAS_KEY;
     }
 
     private final Type type;
@@ -143,7 +154,7 @@ public final class CurseForgeRemoteModRepository implements RemoteModRepository 
         Response<List<CurseAddon>> response = null;
 
         IOException exception = null;
-        List<URL> candidates = downloadProvider.injectURLWithCandidates(NetworkUtils.withQuery(PREFIX + "/v1/mods/search", query));
+        List<URL> candidates = downloadProvider.injectURLWithCandidates(NetworkUtils.withQuery(API + "/v1/mods/search", query));
         for (URL candidate : candidates) {
             LOG.info("Fetching " + candidate);
             try {
@@ -285,11 +296,11 @@ public final class CurseForgeRemoteModRepository implements RemoteModRepository 
             return Optional.empty();
         }
 
-        LOG.info("Matching file " + file.getFileName() + " (fingerprint: " + hash + ") via " + PREFIX + "/v1/fingerprints/432");
+        LOG.info("Matching file " + file.getFileName() + " (fingerprint: " + hash + ") via " + API + "/v1/fingerprints/432");
         // 指纹按文件内容寻址，命中结果与负结果（未命中）均永久缓存
         CurseAddon.LatestFile match = RemoteModCache.getOrFetch("cf:fp:" + hash, RemoteModCache.TTL_PERMANENT,
                 CurseAddon.LatestFile.class, () -> {
-                    Response<FingerprintMatchesResult> response = withApiKey(HttpRequest.POST(PREFIX + "/v1/fingerprints/432"))
+                    Response<FingerprintMatchesResult> response = withApiKey(HttpRequest.POST(API + "/v1/fingerprints/432"))
                             .json(mapOf(pair("fingerprints", Collections.singletonList(hash))))
                             .getJson(new TypeToken<Response<FingerprintMatchesResult>>() {
                             }.getType());
@@ -318,7 +329,7 @@ public final class CurseForgeRemoteModRepository implements RemoteModRepository 
             return Collections.emptyMap();
         }
 
-        Response<FingerprintMatchesResult> response = withApiKey(HttpRequest.POST(PREFIX + "/v1/fingerprints/432"))
+        Response<FingerprintMatchesResult> response = withApiKey(HttpRequest.POST(API + "/v1/fingerprints/432"))
                 .json(mapOf(pair("fingerprints", hashes)))
                 .getJson(new TypeToken<Response<FingerprintMatchesResult>>() {
                 }.getType());
@@ -338,7 +349,7 @@ public final class CurseForgeRemoteModRepository implements RemoteModRepository 
     public RemoteMod getModById(String id) throws IOException {
         CurseAddon addon = RemoteModCache.getOrFetch("cf:mod:" + id, RemoteModCache.TTL_DETAIL,
                 CurseAddon.class, () -> {
-                    Response<CurseAddon> response = withApiKey(HttpRequest.GET(PREFIX + "/v1/mods/" + id))
+                    Response<CurseAddon> response = withApiKey(HttpRequest.GET(API + "/v1/mods/" + id))
                             .getJson(new TypeToken<Response<CurseAddon>>() {
                             }.getType());
                     return response.data;
@@ -350,7 +361,7 @@ public final class CurseForgeRemoteModRepository implements RemoteModRepository 
     public RemoteMod.File getModFile(String modId, String fileId) throws IOException {
         CurseAddon.LatestFile file = RemoteModCache.getOrFetch("cf:file:" + modId + ":" + fileId, RemoteModCache.TTL_PERMANENT,
                 CurseAddon.LatestFile.class, () -> {
-                    Response<CurseAddon.LatestFile> response = withApiKey(HttpRequest.GET(String.format("%s/v1/mods/%s/files/%s", PREFIX, modId, fileId)))
+                    Response<CurseAddon.LatestFile> response = withApiKey(HttpRequest.GET(String.format("%s/v1/mods/%s/files/%s", API, modId, fileId)))
                             .getJson(new TypeToken<Response<CurseAddon.LatestFile>>() {
                             }.getType());
                     return response.data();
@@ -363,7 +374,7 @@ public final class CurseForgeRemoteModRepository implements RemoteModRepository 
         List<CurseAddon.LatestFile> files = RemoteModCache.getOrFetch("cf:ver:" + id, RemoteModCache.TTL_VERSIONS,
                 JsonUtils.listTypeOf(CurseAddon.LatestFile.class).getType(),
                 () -> {
-                    Response<List<CurseAddon.LatestFile>> response = withApiKey(HttpRequest.GET(PREFIX + "/v1/mods/" + id + "/files",
+                    Response<List<CurseAddon.LatestFile>> response = withApiKey(HttpRequest.GET(API + "/v1/mods/" + id + "/files",
                             pair("pageSize", "10000")))
                             .getJson(new TypeToken<Response<List<CurseAddon.LatestFile>>>() {
                             }.getType());
@@ -377,7 +388,7 @@ public final class CurseForgeRemoteModRepository implements RemoteModRepository 
         return RemoteModCache.getOrFetch("cf:cat:" + section, RemoteModCache.TTL_CATEGORIES,
                 JsonUtils.listTypeOf(CurseAddon.Category.class).getType(),
                 () -> {
-                    Response<List<CurseAddon.Category>> response = withApiKey(HttpRequest.GET(PREFIX + "/v1/categories", pair("gameId", "432")))
+                    Response<List<CurseAddon.Category>> response = withApiKey(HttpRequest.GET(API + "/v1/categories", pair("gameId", "432")))
                             .getJson(new TypeToken<Response<List<CurseAddon.Category>>>() {
                             }.getType());
                     return response.data();

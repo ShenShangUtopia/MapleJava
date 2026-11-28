@@ -45,7 +45,10 @@ public final class PageTasks implements AutoCloseable {
         try {
             ticket.worker = workers.submit(() -> {
                 T value = null; Exception failure = null;
-                try { ticket.check(); value = work.run(ticket); ticket.check(); } catch (Exception e) { failure = e; }
+                // 也接住 Error（如类初始化失败的 ExceptionInInitializerError），否则会逃出工作线程直接杀进程
+                try { ticket.check(); value = work.run(ticket); ticket.check(); }
+                catch (Exception e) { failure = e; }
+                catch (Throwable e) { failure = new Exception("内部错误：" + e, e); }
                 if (active.compareAndSet(ticket, null)) {
                     // Finish against the deadline before waiting for the UI queue.
                     ticket.finish();

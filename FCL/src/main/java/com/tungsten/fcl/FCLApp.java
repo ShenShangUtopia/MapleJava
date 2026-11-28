@@ -28,6 +28,25 @@ public class FCLApp extends Application implements Application.ActivityLifecycle
     public void onCreate() {
         // enabledStrictMode();
         super.onCreate();
+        // 首页（MapleHomeActivity）、手机开房（RoomActivity）等入口不走 SplashActivity 的 loadPaths。
+        // ConfigHolder / AuthlibInjectorServers / TexturesLoader / Accounts 在类加载时就读 FCLPath：
+        // 首页先碰到它们会把配置路径固化成 /null/...（之后进完整启动器全部报「启动器尚未准备完成」），
+        // Accounts 则直接 NPE 崩溃。进程一启动先按当前存储模式加载一次；Splash 进入时仍会按最新权限重载。
+        try {
+            com.tungsten.fclauncher.utils.FCLPath.loadPaths(this);
+        } catch (Throwable failure) {
+            android.util.Log.w("FCLApp", "Early path setup failed", failure);
+        }
+        if (com.tungsten.fclauncher.utils.FCLPath.FILES_DIR == null) {
+            // loadPaths 失败（存储异常）时至少补齐不依赖外部存储、又会在类加载期被读的路径
+            String files = getFilesDir().getAbsolutePath();
+            com.tungsten.fclauncher.utils.FCLPath.FILES_DIR = files;
+            com.tungsten.fclauncher.utils.FCLPath.PLUGIN_DIR = files + "/plugins";
+            com.tungsten.fclauncher.utils.FCLPath.AUTHLIB_INJECTOR_PATH = files + "/plugins/authlib-injector.jar";
+            com.tungsten.fclauncher.utils.FCLPath.LIB_PATCHER_PATH = files + "/plugins/MioLibPatcher.jar";
+            com.tungsten.fclauncher.utils.FCLPath.MIO_LAUNCH_WRAPPER = files + "/plugins/MioLaunchWrapper.jar";
+            com.tungsten.fclauncher.utils.FCLPath.CACHE_DIR = getCacheDir() + "/fclauncher";
+        }
         com.tungsten.fclauncher.utils.Architecture.initializeApplication(getApplicationInfo());
         com.maplecraft.ServerResolver.install(new com.maplecraft.AndroidServerDns(this));
         this.registerActivityLifecycleCallbacks(this);

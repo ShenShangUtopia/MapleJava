@@ -35,7 +35,9 @@ public final class ConfigHolder {
     private ConfigHolder() {
     }
 
-    public static final Path CONFIG_PATH = new File(FCLPath.FILES_DIR + "/config.json").toPath();
+    // 首页等入口可能在 FCLPath.loadPaths 之前触发本类加载；FILES_DIR 未就绪时回退应用 filesDir，避免路径固化成 /null
+    public static final Path CONFIG_PATH = new File((FCLPath.FILES_DIR != null ? FCLPath.FILES_DIR
+            : com.tungsten.fcl.FCLApp.getAppContext().getFilesDir().getAbsolutePath()) + "/config.json").toPath();
 
     private static Config configInstance;
     private static volatile boolean initialized;

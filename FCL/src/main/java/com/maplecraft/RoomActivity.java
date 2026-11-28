@@ -240,7 +240,7 @@ public final class RoomActivity extends FoldAwareActivity {
             fieldError(roomPort, invalid.getMessage());
             return;
         }
-        Account current = Accounts.getSelectedAccount();
+        Account current = launcherConfigReady() ? Accounts.getSelectedAccount() : null;
         if (MultiplayerHelper.isOnlineAccount(current)) {
             String currentName = MultiplayerHelper.accountDisplayName(current);
             String offlineName = MultiplayerHelper.offlineNameFor(current.getUsername());
@@ -263,8 +263,62 @@ public final class RoomActivity extends FoldAwareActivity {
         showConnectionStatus();
     }
 
+    private static final java.util.concurrent.atomic.AtomicBoolean BOOTING = new java.util.concurrent.atomic.AtomicBoolean();
+    private String bootProblem;
+    private String bootFailure;
+
+    /**
+     * 从首页直接打开时启动器配置还没加载；账号列表要在初始化之后才有内容。
+     * 初始化含 IO 和版本目录扫描，放后台跑（LauncherBoot），完成后刷新横幅；这里只返回「现在是否就绪」。
+     */
+    private boolean launcherConfigReady() {
+        if (com.tungsten.fcl.setting.ConfigHolder.isInit()) return true;
+        if (!com.tungsten.fcl.util.LegalAgreement.isAccepted(this)) {
+            bootProblem = "还没同意用户协议：请先回首页点「开始游戏」或进游戏库完成首次准备";
+            return false;
+        }
+        if (!com.tungsten.fclauncher.utils.FCLPath.hasSharedStoragePermission(this)
+                && !com.tungsten.fclauncher.utils.FCLPath.usesPrivateStorage(this)) {
+            bootProblem = "还没选择游戏文件位置：请先回首页进一次游戏库完成存储设置";
+            return false;
+        }
+        // 本页已失败过一次就不自动重试（否则刷新横幅会无限重来），重新打开本页再试
+        if (bootFailure != null) {
+            bootProblem = bootFailure;
+            return false;
+        }
+        bootProblem = null;
+        if (BOOTING.compareAndSet(false, true)) {
+            Context app = getApplicationContext();
+            new Thread(() -> {
+                String problem = null;
+                try {
+                    LauncherBoot.ensureInitialized(app);
+                } catch (Throwable failure) {
+                    android.util.Log.w("RoomActivity", "Launcher config not ready", failure);
+                    problem = "账号读取失败，请回首页进一次游戏库后再试";
+                } finally {
+                    BOOTING.set(false);
+                }
+                String shown = problem;
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    bootFailure = shown;
+                    refreshAccountBanner();
+                });
+            }, "maple-room-boot").start();
+        }
+        return false;
+    }
+
     private void refreshAccountBanner() {
         if (accountStatus == null || switchOffline == null) return;
+        if (!launcherConfigReady()) {
+            accountStatus.setText(bootProblem != null ? bootProblem : "正在读取账号…");
+            accountStatus.setTextColor(0xfff4b860);
+            switchOffline.setVisibility(View.GONE);
+            return;
+        }
         Account current = Accounts.getSelectedAccount();
         if (current == null) {
             accountStatus.setText("当前未选择账号：离线和正版朋友都可以玩，建议先选一个离线账号再开房");
@@ -287,6 +341,10 @@ public final class RoomActivity extends FoldAwareActivity {
     }
 
     private void switchToOffline() {
+        if (!launcherConfigReady()) {
+            Toast.makeText(this, "账号还没加载，请先回首页进一次游戏库", Toast.LENGTH_LONG).show();
+            return;
+        }
         Account current = Accounts.getSelectedAccount();
         OfflineAccount offline = MultiplayerHelper.switchToSameNameOffline(current);
         refreshAccountBanner();

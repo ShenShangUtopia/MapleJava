@@ -219,25 +219,7 @@ class SplashActivity : FCLActivity() {
         lifecycleScope.launch {
             try {
             withContext(Dispatchers.IO) {
-                RendererManager.init(this@SplashActivity)
-                JavaManager.init()
-                com.maplecraft.MapleIntegration.installPresets(this@SplashActivity)
-                Controllers.init()
-                ConfigHolder.init()
-                if (FCLPath.usesPrivateStorage(this@SplashActivity) &&
-                    !FCLPath.hasSharedStoragePermission(this@SplashActivity)) {
-                    com.tungsten.fcl.setting.Profiles.usePrivateLibrary()
-                }
-                com.maplecraft.WorldImportCleanup.clean(
-                    File(FCLPath.CACHE_DIR),
-                    (ConfigHolder.config().configurations.values.map { it.gameDir } +
-                        listOf(File(FCLPath.PRIVATE_COMMON_DIR), File(FCLPath.SHARED_COMMON_DIR))).distinct()
-                )
-                com.maplecraft.MapleIntegration.apply(this@SplashActivity)
-                com.maplecraft.BackupStore.recoverLibraries(
-                    (ConfigHolder.config().configurations.values.map { it.gameDir } +
-                        listOf(File(FCLPath.PRIVATE_COMMON_DIR), File(FCLPath.SHARED_COMMON_DIR))).distinct()
-                )
+                com.maplecraft.LauncherBoot.ensureInitialized(this@SplashActivity)
                 if (System.currentTimeMillis() - sharedPreferences.getLong(
                         "clear_cache", 0L
                     ) >= 3 * 1000 * 60 * 60 * 24

@@ -21,6 +21,7 @@ import com.tungsten.fclcore.download.forge.ForgeNewInstallTask;
 import com.tungsten.fclcore.download.forge.ForgeOldInstallTask;
 import com.tungsten.fclcore.download.game.GameAssetDownloadTask;
 import com.tungsten.fclcore.download.game.GameInstallTask;
+import com.tungsten.fclcore.task.FileDownloadTask;
 import com.tungsten.fclcore.download.legacyfabric.LegacyFabricAPIInstallTask;
 import com.tungsten.fclcore.download.legacyfabric.LegacyFabricInstallTask;
 import com.tungsten.fclcore.download.liteloader.LiteLoaderInstallTask;
@@ -63,16 +64,18 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.stream.Collectors;
 
 public final class TaskListPane extends FCLAdapter {
 
     /** 任务行增删的批量刷新间隔（毫秒）：高速下载时任务事件每秒可达数百次，逐事件全量刷新 ListView 会卡顿 */
     private static final long FLUSH_INTERVAL_MS = 100;
+    private static final String ASSET_STAGE = "fcl.install.assets";
 
     @Nullable
     private final TaskExecutor executor;
     private final TaskListener taskListener;
+    private final boolean compactAssetProgress;
+    private StageNode assetSummary;
     /** 展示模式下经 attachExecutor 接入的执行器，release 时解除其监听 */
     @Nullable
     private TaskExecutor attachedExecutor;
@@ -87,8 +90,13 @@ public final class TaskListPane extends FCLAdapter {
     private final Runnable flushAction = this::flushPendingRowOps;
 
     public TaskListPane(Context context, TaskExecutor taskExecutor) {
+        this(context, taskExecutor, false);
+    }
+
+    TaskListPane(Context context, TaskExecutor taskExecutor, boolean compactAssetProgress) {
         super(context);
         this.executor = taskExecutor;
+        this.compactAssetProgress = compactAssetProgress;
         this.taskListener = createTaskListener(true);
         executor.addTaskListener(taskListener);
     }
@@ -97,9 +105,10 @@ public final class TaskListPane extends FCLAdapter {
     public TaskListPane(Context context, List<String> stages) {
         super(context);
         this.executor = null;
+        this.compactAssetProgress = false;
         this.taskListener = createTaskListener(false);
         for (String stage : Lang.removingDuplicates(stages)) {
-            StageNode stageNode = new StageNode(getContext(), stage);
+            StageNode stageNode = new StageNode(getContext(), stage, false);
             stageNodes.add(stageNode);
             listBox.add(stageNode.getView());
         }
@@ -128,6 +137,7 @@ public final class TaskListPane extends FCLAdapter {
         pendingRowOps.clear();
         nodes.forEach((task, node) -> node.unbind());
         nodes.clear();
+        assetSummary = null;
         stageNodes.clear();
         listBox.clear();
     }
@@ -146,6 +156,7 @@ public final class TaskListPane extends FCLAdapter {
         while ((op = pendingRowOps.poll()) != null) {
             op.run();
         }
+        if (assetSummary != null) assetSummary.renderCounter();
         notifyDataSetChanged();
         flushScheduled.set(false);
         // 排空后新入队的操作会因标志仍为 true 而漏调度，这里补排一次
@@ -196,15 +207,28 @@ public final class TaskListPane extends FCLAdapter {
                 List<String> stages = Lang.removingDuplicates(executor.getStages());
                 enqueueRowOp(() -> {
                     stageNodes.clear();
-                    stageNodes.addAll(stages.stream().map(it -> new StageNode(getContext(), it)).collect(Collectors.toList()));
-                    for (StageNode stageNode : stageNodes) {
-                        listBox.add(stageNode.getView());
+                    for (String stage : stages) {
+                        StageNode node = new StageNode(getContext(), stage, compactAssetProgress && ASSET_STAGE.equals(stage));
+                        if (node.summarizesAssets) assetSummary = node;
+                        stageNodes.add(node);
+                        listBox.add(node.getView());
                     }
                 });
             }
 
             @Override
             public void onReady(Task<?> task) {
+                if (compactAssetProgress && task instanceof GameAssetDownloadTask) {
+                    enqueueRowOp(() -> {
+                        if (assetSummary == null) {
+                            assetSummary = new StageNode(getContext(), ASSET_STAGE, true);
+                            stageNodes.add(assetSummary);
+                            listBox.add(assetSummary.getView());
+                        }
+                        assetSummary.begin();
+                    });
+                    return;
+                }
                 if (task.getStage() != null) {
                     beginStage(task.getStage());
                 }
@@ -212,7 +236,8 @@ public final class TaskListPane extends FCLAdapter {
 
             @Override
             public void onRunning(Task<?> task) {
-                if (!task.getSignificance().shouldShow() || task.getName() == null)
+                if ((compactAssetProgress && isAssetRow(task))
+                        || !task.getSignificance().shouldShow() || task.getName() == null)
                     return;
 
                 applyTaskName(task);
@@ -228,6 +253,14 @@ public final class TaskListPane extends FCLAdapter {
 
             @Override
             public void onFinished(Task<?> task) {
+                if (compactAssetProgress && isAssetRow(task)) {
+                    if (task instanceof GameAssetDownloadTask) {
+                        enqueueRowOp(() -> {
+                            if (assetSummary != null) assetSummary.succeed();
+                        });
+                    }
+                    return;
+                }
                 if (task.getStage() != null) {
                     succeedStage(task.getStage());
                 }
@@ -243,6 +276,14 @@ public final class TaskListPane extends FCLAdapter {
 
             @Override
             public void onFailed(Task<?> task, Throwable throwable) {
+                if (compactAssetProgress && isAssetRow(task)) {
+                    if (task instanceof GameAssetDownloadTask) {
+                        enqueueRowOp(() -> {
+                            if (assetSummary != null) assetSummary.fail();
+                        });
+                    }
+                    return;
+                }
                 if (task.getStage() != null) {
                     failStage(task.getStage());
                 }
@@ -257,15 +298,28 @@ public final class TaskListPane extends FCLAdapter {
 
             @Override
             public void onPropertiesUpdate(Task<?> task) {
-                if (task instanceof Task.CountTask) {
+                if (task instanceof Task<?>.CountTask counter) {
+                    if (compactAssetProgress && ASSET_STAGE.equals(counter.getCountStage())) {
+                        enqueueRowOp(() -> {
+                            if (assetSummary != null) assetSummary.count();
+                        });
+                        return;
+                    }
                     Schedulers.androidUIThread().execute(() -> stageNodes.stream()
-                            .filter(x -> x.stage.equals(((Task<?>.CountTask) task).getCountStage()))
+                            .filter(x -> x.stage.equals(counter.getCountStage()))
                             .findAny()
                             .ifPresent(StageNode::count));
 
                     return;
                 }
 
+                if (compactAssetProgress && task instanceof GameAssetDownloadTask) {
+                    int total = tryCast(task.getProperties().get("total"), Integer.class).orElse(0);
+                    enqueueRowOp(() -> {
+                        if (assetSummary != null) assetSummary.total += total;
+                    });
+                    return;
+                }
                 if (task.getStage() != null) {
                     Schedulers.androidUIThread().execute(() -> {
                         int total = tryCast(task.getProperties().get("total"), Integer.class).orElse(0);
@@ -277,6 +331,11 @@ public final class TaskListPane extends FCLAdapter {
                 }
             }
         };
+    }
+
+    static boolean isAssetRow(Task<?> task) {
+        return task instanceof GameAssetDownloadTask
+                || (task instanceof FileDownloadTask && ASSET_STAGE.equals(task.getInheritedStage()));
     }
 
     /** 按任务类型映射展示名（安装器/补全任务默认名为类名，需替换为本地化文案） */
@@ -332,6 +391,7 @@ public final class TaskListPane extends FCLAdapter {
         private final Context context;
         private final String stage;
         private final String message;
+        private final boolean summarizesAssets;
         private int count = 0;
         private int total = 0;
         private boolean started = false;
@@ -340,9 +400,10 @@ public final class TaskListPane extends FCLAdapter {
         private final FCLTextView title;
         private final FCLImageView icon;
 
-        public StageNode(Context context, String stage) {
+        public StageNode(Context context, String stage, boolean summarizesAssets) {
             this.context = context;
             this.stage = stage;
+            this.summarizesAssets = summarizesAssets;
 
             parent = LayoutInflater.from(context).inflate(R.layout.item_task_stage, null);
             title = parent.findViewById(R.id.title);
@@ -365,7 +426,8 @@ public final class TaskListPane extends FCLAdapter {
             switch (stageKey) {
                 case "fcl.modpack": message = context.getString(R.string.install_modpack); break;
                 case "fcl.modpack.download": message = context.getString(R.string.launch_state_modpack); break;
-                case "fcl.install.assets": message = context.getString(R.string.assets_download); break;
+                case ASSET_STAGE: message = context.getString(
+                        summarizesAssets ? R.string.maple_modpack_assets : R.string.assets_download); break;
                 case "fcl.install.game": message = context.getString(R.string.install_installer_install, context.getString(R.string.install_installer_game) + " " + stageValue); break;
                 case "fcl.install.forge": message = context.getString(R.string.install_installer_install, context.getString(R.string.install_installer_forge) + " " + stageValue); break;
                 case "fcl.install.cleanroom": message = context.getString(R.string.install_installer_install, context.getString(R.string.install_installer_cleanroom) + " " + stageValue); break;
@@ -384,7 +446,7 @@ public final class TaskListPane extends FCLAdapter {
         }
 
         public void begin() {
-            if (started) return;
+            if (started && !summarizesAssets) return;
             started = true;
             icon.setImageDrawable(context.getDrawable(R.drawable.ic_baseline_arrow_forward_24));
         }
@@ -398,20 +460,20 @@ public final class TaskListPane extends FCLAdapter {
         }
 
         public void count() {
-            updateCounter(++count, total);
+            count++;
+            if (!summarizesAssets) renderCounter();
         }
 
         public void setTotal(int total) {
             this.total = total;
-            updateCounter(count, total);
+            renderCounter();
         }
 
         @SuppressLint("DefaultLocale")
-        public void updateCounter(int count, int total) {
-            if (total > 0)
-                title.setText(String.format("%s - %d/%d", message, count, total));
-            else
-                title.setText(message);
+        private void renderCounter() {
+            if (total <= 0) title.setText(message);
+            else if (summarizesAssets) title.setText(context.getString(R.string.maple_modpack_assets_progress, count, total));
+            else title.setText(String.format("%s - %d/%d", message, count, total));
         }
 
         public View getView() {

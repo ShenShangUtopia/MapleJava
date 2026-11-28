@@ -724,6 +724,7 @@ class LauncherHelper(
             val modSummary = StringBuilder()
             val modChecker = ModChecker(context, version)
             var count = 0
+            val flagged = ArrayList<LocalModFile>()
             for (mod in modList) {
                 if (!mod.isActive) {
                     continue
@@ -736,13 +737,28 @@ class LauncherHelper(
                     modChecker.check(bridge, mod)
                 } catch (e: ModCheckException) {
                     count++
+                    flagged.add(mod)
                     modCheckerInfo.append(count).append('.').append(e.reason).append("\n\n")
                 }
             }
             bridge.modSummary = modSummary.toString()
             if (!setting.isNotCheckMod && modCheckerInfo.toString().trim().isNotEmpty()) {
-                if (awaitChoice(modCheckerInfo.toString()) == Choice.POSITIVE)
-                    throw CancellationException()
+                // 新手装电脑整合包（如 Fabulously Optimized 自带 Ixeris）第一次启动就会卡在这里：
+                // 只有「取消 / 无视风险」两个选择都不对，补一个最常用的「停用后启动」（改名为 .disabled，可在模组管理里恢复）
+                modCheckerInfo.append("可以先停用这些模组再启动，之后能在模组管理里重新启用。")
+                when (awaitChoice(modCheckerInfo.toString(), neutralText = "停用这些模组后启动")) {
+                    Choice.POSITIVE -> throw CancellationException()
+                    Choice.NEUTRAL -> {
+                        for (mod in flagged) {
+                            mod.setActive(false)
+                            if (mod.isActive) LOG.warning("Failed to disable mod " + mod.fileName)
+                        }
+                        bridge.modSummary = modList.filter { it.isActive }.joinToString("") {
+                            it.fileName + " | " + it.id + " | " + it.version + " | " + it.modLoaderType + "\n"
+                        }
+                    }
+                    Choice.NEGATIVE -> {}
+                }
             }
         } catch (e: CancellationException) {
             throw e

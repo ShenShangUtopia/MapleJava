@@ -63,7 +63,8 @@ public final class AuthlibInjectorServers implements Validation {
         }
     }
 
-    private static final Path configLocation = new File(FCLPath.FILES_DIR + "/" + CONFIG_FILENAME).toPath();
+    private static final Path configLocation = new File((FCLPath.FILES_DIR != null ? FCLPath.FILES_DIR
+            : com.tungsten.fcl.FCLApp.getAppContext().getFilesDir().getAbsolutePath()) + "/" + CONFIG_FILENAME).toPath();
 
     public static void init() {
         if (ConfigHolder.isNewlyCreated() && Files.exists(configLocation)) {

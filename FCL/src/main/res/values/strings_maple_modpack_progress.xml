@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="maple_modpack_assets">Game assets</string>
+    <string name="maple_modpack_assets_progress">Game assets · %1$d of %2$d complete</string>
+</resources>

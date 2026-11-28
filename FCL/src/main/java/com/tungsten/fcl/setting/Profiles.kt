@@ -125,10 +125,14 @@ object Profiles {
         initialized = true
         val selected = profiles.find { it.name == ConfigHolder.config().selectedProfile }
         val context = FCLApp.getAppContext()
-        val profile = if (FCLPath.usesPrivateStorage(context) && !FCLPath.hasSharedStoragePermission(context)) {
-            privateProfile()
-        } else {
-            selected ?: profiles[0]
+        val privateMode = FCLPath.usesPrivateStorage(context)
+        val canUseShared = FCLPath.hasSharedStoragePermission(context)
+        val switchingLibrary = context.getSharedPreferences("launcher", android.content.Context.MODE_PRIVATE)
+            .getBoolean(FCLPath.PENDING_LIBRARY_SWITCH, false)
+        val profile = when {
+            privateMode && (switchingLibrary || !canUseShared) -> privateProfile()
+            switchingLibrary && canUseShared -> sharedProfile()
+            else -> selected ?: profiles[0]
         }
         profile.repository.refreshVersions()
         setSelectedProfileInternal(profile)
@@ -147,16 +151,28 @@ object Profiles {
 
     private fun privateProfile(): Profile {
         val context = FCLApp.getAppContext()
-        val directory = File(FCLPath.PRIVATE_COMMON_DIR)
+        return profileForDirectory(File(FCLPath.PRIVATE_COMMON_DIR), context.getString(R.string.profile_private))
+    }
+
+    private fun sharedProfile(): Profile {
+        val context = FCLApp.getAppContext()
+        return profileForDirectory(File(FCLPath.SHARED_COMMON_DIR), context.getString(R.string.profile_shared))
+    }
+
+    private fun profileForDirectory(directory: File, baseName: String): Profile {
         profiles.firstOrNull { it.gameDir == directory }?.let { return it }
-        val baseName = context.getString(R.string.profile_private)
+        val canonical = runCatching { directory.canonicalFile }.getOrNull()
+        if (canonical != null) {
+            profiles.firstOrNull { runCatching { it.gameDir.canonicalFile }.getOrNull() == canonical }
+                ?.let { return it }
+        }
         val name = generateSequence(1) { it + 1 }.map { if (it == 1) baseName else "$baseName $it" }
             .first { candidate -> profiles.none { it.name == candidate } }
         return Profile(name, directory).also(::addProfile)
     }
 
-    fun usePrivateLibrary() {
-        setSelectedProfileInternal(privateProfile())
+    internal fun useStorageLibrary(privateMode: Boolean) {
+        setSelectedProfileInternal(if (privateMode) privateProfile() else sharedProfile())
     }
 
     /** 设置选中 Profile（统一走校验、保存与版本绑定逻辑，同步通知监听者） */

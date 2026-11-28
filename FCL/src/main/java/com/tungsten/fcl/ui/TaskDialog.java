@@ -116,6 +116,14 @@ public class TaskDialog extends FCLDialog implements View.OnClickListener {
     }
 
     public void setExecutor(TaskExecutor executor, boolean autoClose) {
+        setExecutor(executor, autoClose, false);
+    }
+
+    public void setModpackExecutor(TaskExecutor executor) {
+        setExecutor(executor, true, true);
+    }
+
+    private void setExecutor(TaskExecutor executor, boolean autoClose, boolean compactAssetProgress) {
         // 换绑执行器前摘掉旧执行器上的监听，避免启动流程多次接入任务时监听在旧执行器上残留
         if (this.executor != null) {
             if (autoCloseListener != null) this.executor.removeTaskListener(autoCloseListener);
@@ -140,6 +148,7 @@ public class TaskDialog extends FCLDialog implements View.OnClickListener {
             messageUpdateListener = new TaskListener() {
                 @Override
                 public void onRunning(Task<?> task) {
+                    if (compactAssetProgress && TaskListPane.isAssetRow(task)) return;
                     Schedulers.androidUIThread().execute(() -> {
                         ChangeListener<String> listener = (observable, oldValue, newValue) -> {
                             logTask = task;
@@ -152,6 +161,7 @@ public class TaskDialog extends FCLDialog implements View.OnClickListener {
 
                 @Override
                 public void onFinished(Task<?> task) {
+                    if (compactAssetProgress && TaskListPane.isAssetRow(task)) return;
                     Schedulers.androidUIThread().execute(() -> {
                         removeMessageListener(task);
                         // 写日志的任务结束后清空并隐藏日志区，避免最后一条信息一直占据界面
@@ -170,7 +180,7 @@ public class TaskDialog extends FCLDialog implements View.OnClickListener {
             } else {
                 // 多次接入执行器时释放上一个任务列表，避免监听与视图树残留
                 if (taskListPane != null) taskListPane.release();
-                taskListPane = new TaskListPane(getContext(), executor);
+                taskListPane = new TaskListPane(getContext(), executor, compactAssetProgress);
                 taskListView.setAdapter(taskListPane);
                 stageProgress.setIndeterminate(true);
                 stageProgress.setVisibility(View.VISIBLE);
